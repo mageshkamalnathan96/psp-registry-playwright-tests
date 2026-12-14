@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applications · PSP Registry (demo)</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="/index.html">PSP Registry</a>
+  <div class="user"><span id="who"></span><button class="linkbtn" id="signOut" type="button">Sign out</button></div>
+</div></header>
+<main id="main">
+  <h1>Registration applications</h1>
+  <div class="toolbar">
+    <div><label for="search">Search by name or business number</label><input id="search" type="search"></div>
+    <div><label for="statusFilter">Status</label>
+      <select id="statusFilter">
+        <option value="">All statuses</option><option value="SUBMITTED">Submitted</option>
+        <option value="UNDER_REVIEW">Under review</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option>
+      </select></div>
+    <a class="btn" href="/new.html" id="newApp">New application</a>
+  </div>
+  <p id="resultCount" aria-live="polite"></p>
+  <table aria-describedby="resultCount">
+    <caption class="hidden">Registration applications</caption>
+    <thead><tr><th scope="col">ID</th><th scope="col">Legal name</th><th scope="col">Business number</th><th scope="col">Province</th><th scope="col">Risk</th><th scope="col">Status</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script src="/app.js"></script>
+<script>
+requireSession();
+let timer;
+async function load() {
+  const q = document.getElementById("search").value.trim();
+  const status = document.getElementById("statusFilter").value;
+  const res = await api(`/api/applications?q=${encodeURIComponent(q)}&status=${encodeURIComponent(status)}`);
+  if (!res.ok) return;
+  document.getElementById("resultCount").textContent = `${res.body.count} application${res.body.count === 1 ? "" : "s"}`;
+  document.getElementById("rows").innerHTML = res.body.items.map((a) => `
+    <tr data-testid="row-${a.id}">
+      <td>${a.id}</td><td><a href="/application.html?id=${a.id}">${esc(a.legalName)}</a></td>
+      <td>${esc(a.businessNumber)}</td><td>${esc(a.province)}</td><td>${esc(a.riskRating)}</td><td>${badge(a.status)}</td>
+    </tr>`).join("");
+}
+document.getElementById("search").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 200); });
+document.getElementById("statusFilter").addEventListener("change", load);
+load();
+</script>
+</body>
+</html>

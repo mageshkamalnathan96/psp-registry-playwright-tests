@@ -1,0 +1,36 @@
+{
+  "name": "psp-registry-playwright-tests",
+  "version": "1.0.0",
+  "description": "Playwright UI + API test automation for a fictional PSP registration portal: POM, BDD, contract, accessibility and performance tests with Azure DevOps and GitHub Actions quality gates.",
+  "scripts": {
+    "start": "node app/server.js",
+    "start:test": "TEST_MODE=1 PORT=3100 node app/server.js",
+    "test:unit": "node --test tests/unit/validation.test.js",
+    "bddgen": "bddgen",
+    "test": "bddgen && playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui-chromium --project=ui-mobile",
+    "test:a11y": "playwright test --project=a11y",
+    "test:perf": "playwright test --project=perf",
+    "test:bdd": "bddgen && playwright test --project=bdd",
+    "test:smoke": "bddgen && playwright test --grep @smoke",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
+    "playwright-bdd": "^9.2.1",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

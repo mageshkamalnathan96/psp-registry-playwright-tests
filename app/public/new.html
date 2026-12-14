@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New application · PSP Registry (demo)</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="/index.html">PSP Registry</a>
+  <div class="user"><span id="who"></span><button class="linkbtn" id="signOut" type="button">Sign out</button></div>
+</div></header>
+<main id="main">
+  <p><a href="/index.html">← Back to applications</a></p>
+  <h1>New registration application</h1>
+  <div id="summary" class="summary hidden" role="alert" tabindex="-1"><h2>There is a problem</h2><ul id="summaryList"></ul></div>
+  <form id="appForm" class="card" novalidate>
+    <div class="field"><label for="legalName">Legal name</label><input id="legalName" name="legalName" aria-describedby="legalName-error"><p class="error-text" id="legalName-error"></p></div>
+    <div class="field"><label for="businessNumber">Business number</label><input id="businessNumber" name="businessNumber" inputmode="numeric" aria-describedby="businessNumber-hint businessNumber-error">
+      <p class="hint" id="businessNumber-hint">9 digits, for example 123456789</p><p class="error-text" id="businessNumber-error"></p></div>
+    <div class="field"><label for="contactEmail">Contact email</label><input id="contactEmail" name="contactEmail" type="email" aria-describedby="contactEmail-error"><p class="error-text" id="contactEmail-error"></p></div>
+    <div class="field"><label for="province">Province or territory</label>
+      <select id="province" name="province" aria-describedby="province-error"><option value="">Select…</option></select><p class="error-text" id="province-error"></p></div>
+    <fieldset aria-describedby="activities-error"><legend>Payment activities</legend><div id="activityList"></div><p class="error-text" id="activities-error"></p></fieldset>
+    <div class="field hidden" id="safeguardingField"><label for="safeguarding">How are end-user funds safeguarded?</label>
+      <select id="safeguarding" name="safeguarding" aria-describedby="safeguarding-error"><option value="">Select…</option><option>Trust account</option><option>Insurance or guarantee</option></select>
+      <p class="error-text" id="safeguarding-error"></p></div>
+    <div class="field"><label for="annualVolumeCad">Annual transaction volume (CAD)</label><input id="annualVolumeCad" name="annualVolumeCad" inputmode="numeric" aria-describedby="annualVolumeCad-error"><p class="error-text" id="annualVolumeCad-error"></p></div>
+    <button class="btn" type="submit">Submit application</button>
+  </form>
+</main>
+<script src="/app.js"></script>
+<script>
+requireSession();
+const ACTIVITIES = ["Provision or maintenance of payment accounts", "Holding funds", "Initiation of electronic funds transfers", "Authorization and transmission", "Clearing or settlement"];
+const PROVINCES = { AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador", NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island", QC: "Quebec", SK: "Saskatchewan", YT: "Yukon" };
+const LABELS = { legalName: "Legal name", businessNumber: "Business number", contactEmail: "Contact email", province: "Province or territory", activities: "Payment activities", safeguarding: "Safeguarding", annualVolumeCad: "Annual transaction volume" };
+const sel = document.getElementById("province");
+Object.entries(PROVINCES).forEach(([v, t]) => sel.insertAdjacentHTML("beforeend", `<option value="${v}">${t}</option>`));
+document.getElementById("activityList").innerHTML = ACTIVITIES.map((a, i) =>
+  `<label><input type="checkbox" name="activities" value="${a}" id="act${i}">${a}</label>`).join("");
+const sgField = document.getElementById("safeguardingField");
+document.getElementById("activityList").addEventListener("change", () => {
+  sgField.classList.toggle("hidden", !document.querySelector('input[value="Holding funds"]').checked);
+});
+
+function showErrors(errors) {
+  Object.keys(LABELS).forEach((k) => {
+    const el = document.getElementById(`${k}-error`); if (el) el.textContent = errors[k] || "";
+    const input = document.getElementById(k); if (input) input.setAttribute("aria-invalid", errors[k] ? "true" : "false");
+  });
+  const summary = document.getElementById("summary");
+  document.getElementById("summaryList").innerHTML = Object.entries(errors)
+    .map(([k, m]) => `<li><a href="#${k === "activities" ? "act0" : k}">${LABELS[k]}: ${esc(m)}</a></li>`).join("");
+  summary.classList.toggle("hidden", Object.keys(errors).length === 0);
+  if (Object.keys(errors).length) summary.focus();
+}
+
+document.getElementById("appForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const body = {
+    legalName: f.legalName.value, businessNumber: f.businessNumber.value.trim(), contactEmail: f.contactEmail.value.trim(),
+    province: f.province.value, activities: [...f.querySelectorAll('input[name="activities"]:checked')].map((x) => x.value),
+    safeguarding: f.safeguarding.value || null, annualVolumeCad: f.annualVolumeCad.value.trim() === "" ? "" : Number(f.annualVolumeCad.value.replace(/[, ]/g, "")),
+  };
+  const res = await api("/api/applications", { method: "POST", body: JSON.stringify(body) });
+  if (res.status === 201) { location.href = `/application.html?id=${res.body.id}&created=1`; return; }
+  showErrors(res.body.errors || { businessNumber: res.body.error || "Could not submit the application." });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application · PSP Registry (demo)</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="/index.html">PSP Registry</a>
+  <div class="user"><span id="who"></span><button class="linkbtn" id="signOut" type="button">Sign out</button></div>
+</div></header>
+<main id="main">
+  <p><a href="/index.html">← Back to applications</a></p>
+  <div id="notice" class="notice hidden" role="status"></div>
+  <h1 id="title">Application</h1>
+  <section class="card" aria-labelledby="detailsHeading">
+    <h2 id="detailsHeading" style="margin-top:0;font-size:18px">Details</h2>
+    <dl class="details" id="details"></dl>
+  </section>
+  <section class="card" aria-labelledby="historyHeading">
+    <h2 id="historyHeading" style="margin-top:0;font-size:18px">Status history</h2>
+    <ol class="history" id="history"></ol>
+  </section>
+  <section class="card hidden" id="reviewCard" aria-labelledby="reviewHeading">
+    <h2 id="reviewHeading" style="margin-top:0;font-size:18px">Review decision</h2>
+    <div id="reviewError" class="summary hidden" role="alert"></div>
+    <div class="actions">
+      <button class="btn" id="startReview" type="button">Start review</button>
+      <button class="btn" id="approve" type="button">Approve</button>
+      <div id="rejectBox"><label for="reason">Rejection reason</label><textarea id="reason" rows="2"></textarea></div>
+      <button class="btn danger" id="reject" type="button">Reject</button>
+    </div>
+  </section>
+</main>
+<script src="/app.js"></script>
+<script>
+const session = requireSession();
+const params = new URLSearchParams(location.search);
+const id = params.get("id");
+
+async function load() {
+  const res = await api(`/api/applications/${encodeURIComponent(id)}`);
+  if (!res.ok) { document.getElementById("title").textContent = res.body.error || "Application not found"; return; }
+  const a = res.body;
+  document.title = `${a.legalName} · PSP Registry (demo)`;
+  document.getElementById("title").innerHTML = `${esc(a.legalName)} ${badge(a.status)}`;
+  const rows = [["Application ID", a.id], ["Business number", a.businessNumber], ["Contact email", a.contactEmail], ["Province", a.province],
+    ["Payment activities", a.activities.join("; ")], ["Safeguarding", a.safeguarding || "Not applicable"],
+    ["Annual volume", money(a.annualVolumeCad)], ["Risk rating", `<span data-testid="risk-rating">${a.riskRating}</span>`]];
+  document.getElementById("details").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${typeof v === "string" && v.startsWith("<span") ? v : esc(v)}</dd>`).join("");
+  document.getElementById("history").innerHTML = a.history.map((h) =>
+    `<li>${badge(h.status)} ${new Date(h.at).toLocaleString("en-CA")} by ${esc(h.by)}${h.reason ? ` — ${esc(h.reason)}` : ""}</li>`).join("");
+  const card = document.getElementById("reviewCard");
+  const canReview = session && session.role === "reviewer" && ["SUBMITTED", "UNDER_REVIEW"].includes(a.status);
+  card.classList.toggle("hidden", !canReview);
+  document.getElementById("startReview").classList.toggle("hidden", a.status !== "SUBMITTED");
+  ["approve", "reject", "rejectBox"].forEach((x) => document.getElementById(x).classList.toggle("hidden", a.status !== "UNDER_REVIEW"));
+}
+
+async function decide(status) {
+  const reason = document.getElementById("reason").value;
+  const res = await api(`/api/applications/${encodeURIComponent(id)}/status`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
+  const box = document.getElementById("reviewError");
+  if (!res.ok) { box.textContent = res.body.error; box.classList.remove("hidden"); return; }
+  box.classList.add("hidden");
+  const n = document.getElementById("notice");
+  n.textContent = `Status changed to ${STATUS_LABEL[status]}.`; n.classList.remove("hidden");
+  load();
+}
+document.getElementById("startReview").addEventListener("click", () => decide("UNDER_REVIEW"));
+document.getElementById("approve").addEventListener("click", () => decide("APPROVED"));
+document.getElementById("reject").addEventListener("click", () => decide("REJECTED"));
+if (params.get("created")) { const n = document.getElementById("notice"); n.textContent = "Application submitted."; n.classList.remove("hidden"); }
+load();
+</script>
+</body>
+</html>
